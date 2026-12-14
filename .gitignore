@@ -1,0 +1,10 @@
+.DS_Store
+
+# Go build output (including a bare `go build .`)
+/bin/
+/viewmd
+/viewmd.exe
+
+# Frontend dependencies and build output
+/web/node_modules/
+/web/dist/
