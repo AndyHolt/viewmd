@@ -21,3 +21,8 @@ jobs:
           prek-version: '0.6.0'
           install-only: true
       - run: make check
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+      - run: make test build
+      - run: go vet ./...
