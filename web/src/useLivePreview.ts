@@ -25,6 +25,17 @@ function saveScrollPosition(position: ScrollPosition | undefined) {
   }
 }
 
+function scrollToFragmentIfNeeded() {
+  const { hash } = window.location
+  if (!hash || window.scrollY !== 0) return
+  try {
+    const id = decodeURIComponent(hash.slice(1))
+    document.getElementById(id)?.scrollIntoView()
+  } catch {
+    // Ignore malformed fragment encodings.
+  }
+}
+
 export function useLivePreview(path: string | undefined, revision: string | undefined, ready: boolean) {
   const [status, setStatus] = useState<WatchStatus>("connecting")
   const [savedScroll] = useState(takeScrollPosition)
@@ -35,13 +46,8 @@ export function useLivePreview(path: string | undefined, revision: string | unde
     if (!ready) return
     if (savedScroll) {
       window.scrollTo(savedScroll.x, savedScroll.y)
-    } else if (window.location.hash && window.scrollY === 0) {
-      try {
-        const id = decodeURIComponent(window.location.hash.slice(1))
-        document.getElementById(id)?.scrollIntoView()
-      } catch {
-        // Ignore malformed fragment encodings.
-      }
+    } else {
+      scrollToFragmentIfNeeded()
     }
   }, [ready, savedScroll])
 
