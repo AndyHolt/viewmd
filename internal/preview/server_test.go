@@ -11,7 +11,7 @@ import (
 )
 
 func TestServeStopsOnCancellation(t *testing.T) {
-	s, err := Listen(DirectorySource{})
+	s, err := Listen(t.Context(), DirectorySource{root: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestServeStopsOnCancellation(t *testing.T) {
 }
 
 func TestServeReportsListenerFailure(t *testing.T) {
-	s, err := Listen(DirectorySource{})
+	s, err := Listen(t.Context(), DirectorySource{root: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}

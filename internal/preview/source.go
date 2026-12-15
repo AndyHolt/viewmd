@@ -42,7 +42,8 @@ func (s FileSource) Name() string { return s.name }
 
 // DirectorySource is a resolved directory selected for browsing.
 type DirectorySource struct {
-	root string
+	root  string
+	alias string // explicitly supplied absolute spelling, if safe to reuse as a link prefix
 }
 
 func (s DirectorySource) Root() string { return s.root }
@@ -53,7 +54,11 @@ func Resolve(path string) (Source, error) {
 	if path == "" {
 		return nil, errors.New("provide a Markdown file or directory path")
 	}
-	resolved, err := resolvePath(path)
+	absolute, err := absolutePath(path)
+	if err != nil {
+		return nil, fmt.Errorf("make %q absolute: %w", path, err)
+	}
+	resolved, err := filepath.EvalSymlinks(absolute)
 	if err != nil {
 		return nil, fmt.Errorf("resolve %q: %w", path, err)
 	}
@@ -62,7 +67,15 @@ func Resolve(path string) (Source, error) {
 		return nil, fmt.Errorf("stat %q: %w", path, err)
 	}
 	if info.IsDir() {
-		return DirectorySource{root: resolved}, nil
+		alias := filepath.Clean(absolute)
+		for part := range strings.SplitSeq(filepath.ToSlash(absolute), "/") {
+			if part == ".." {
+				// The cleaned spelling need not name the selected root.
+				alias = ""
+				break
+			}
+		}
+		return DirectorySource{root: resolved, alias: alias}, nil
 	}
 	if !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("%q is not a regular file or directory", path)
@@ -75,9 +88,9 @@ func Resolve(path string) (Source, error) {
 	return FileSource{root: filepath.Dir(resolved), filename: filepath.Base(resolved), name: name}, nil
 }
 
-// resolvePath makes path absolute without collapsing parent components before
+// absolutePath makes path absolute without collapsing parent components before
 // following symlinks. For example, link/.. refers to the parent of the target.
-func resolvePath(path string) (string, error) {
+func absolutePath(path string) (string, error) {
 	if !filepath.IsAbs(path) {
 		if filepath.VolumeName(path) == "" && !os.IsPathSeparator(path[0]) {
 			cwd, err := os.Getwd()
@@ -97,7 +110,7 @@ func resolvePath(path string) (string, error) {
 			}
 		}
 	}
-	return filepath.EvalSymlinks(path)
+	return path, nil
 }
 
 // ReadMarkdown reads the explicitly selected file without opening other documents.

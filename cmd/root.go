@@ -18,8 +18,8 @@ func newRootCommand(open func(string) error) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:           "viewmd PATH",
 		Short:         "Preview local Markdown in the browser",
-		Long:          "Start a local preview for a Markdown file. Keep viewmd running while you view it.\n\nDirectory paths open a placeholder until browsing is available.",
-		Example:       "  viewmd notes.md --no-open\n  viewmd completion zsh",
+		Long:          "Preview a Markdown file or browse the Markdown documents in a directory. Keep viewmd running while you view them.",
+		Example:       "  viewmd notes.md --no-open\n  viewmd .\n  viewmd completion zsh",
 		SilenceErrors: true,
 		SilenceUsage:  true,
 		Args: func(_ *cobra.Command, args []string) error {
@@ -50,7 +50,10 @@ func runPreview(cmd *cobra.Command, path string, open func(string) error) error 
 			cmd.PrintErrf("viewmd: warning: %q is %.1f MiB; previewing it may be slow\n", file.Name(), sizeMiB)
 		}
 	}
-	server, err := preview.Listen(source)
+	server, err := preview.Listen(cmd.Context(), source)
+	if errors.Is(err, context.Canceled) && cmd.Context().Err() != nil {
+		return nil
+	}
 	if err != nil {
 		return err
 	}

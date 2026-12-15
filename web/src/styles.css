@@ -42,6 +42,10 @@
     @apply bg-background text-foreground;
   }
 
+  body:has([data-slot="sheet-content"]) {
+    overflow: hidden;
+  }
+
   *, ::before, ::after {
     border-color: var(--border);
   }

@@ -6,6 +6,12 @@ export default defineConfig({
   build: {
     outDir: "../internal/preview/webdist",
     emptyOutDir: true,
-    rolldownOptions: { output: { comments: { legal: true } } },
+    license: true,
+    rolldownOptions: {
+      // This is a browser-only bundle, so Radix's "use client" directives
+      // have no server component boundary to preserve.
+      checks: { moduleLevelDirective: false },
+      output: { comments: { legal: true } },
+    },
   },
 })
