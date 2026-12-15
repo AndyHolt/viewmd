@@ -1,8 +1,22 @@
 # viewmd
 
-`viewmd` is a planned local Markdown previewer. The goal is to open a file or browse a directory in the browser, with live refresh and offline rendering, from a single Go binary.
+`viewmd` previews a single Markdown file or browses a directory in a browser from one Go binary.
 
-There is no runnable viewer yet. See the [implementation plan](.agents/plans/local-markdown-preview.md) for scope and delivery milestones.
+```sh
+bin/viewmd path/to/notes.md    # Preview one file
+bin/viewmd .                   # Browse from the current directory
+bin/viewmd --no-open docs/     # Browse docs/ without opening a browser
+```
+
+The CLI prints a loopback URL and opens it in your browser unless you pass `--no-open`. If the browser doesn't open, use the printed URL. Keep `viewmd` running while you read; press Ctrl+C to stop it. Reload the page to read the file again.
+
+Files with `.md` or `.markdown` extensions (ignoring case) are supported. A file selected at startup triggers a warning if it is larger than 4 MiB, but is not truncated. Single-file mode serves only that document.
+
+In directory mode, the sidebar shows Markdown files under the selected root, including hidden directories, and omits empty branches. A root `README` with a supported extension opens by default; otherwise, choose a document. The sidebar stays at the left edge on wide screens. On narrow screens, open the **Documents** menu. Use **Rescan** to update the sidebar after adding, moving, or deleting files. Reloading a document reads it again without rescanning the directory.
+
+Document URLs use paths relative to the selected root, such as `/doc/docs/design.md`. You can edit the URL to open another supported document in that root even if it hasn't appeared in the sidebar yet. Go’s standard path redirects handle ordinary dot segments and repeated slashes; encoded separators and dot segments are rejected. Choose the root you want to expose; `viewmd` does not look for a repository root or serve arbitrary files. An explicitly selected symlink can choose a different file or directory. Inside a directory preview, symlinks must stay within the selected root; directory symlinks aren't walked, but direct document URLs through them can work. Absolute symlinks must name the resolved root or use the directory path supplied at launch.
+
+The viewer embeds its assets and does not load images or render raw HTML. Live refresh, image support, and Mermaid are not implemented yet. See the [implementation plan](.agents/plans/local-markdown-preview.md) for scope and milestones.
 
 ## Development setup
 
@@ -21,4 +35,13 @@ The pre-commit hook scans staged changes with Gitleaks; `make check` scans the c
 
 Run `make` for available targets. `make fmt` formats strict JSON and fixes whitespace. If either target or the commit hook fixes a file, it exits nonzero: review the changes, rerun the check, and stage any fixes before committing.
 
-Viewer build and test targets, and their Go, Node.js, and pnpm requirements, will be added alongside the application code.
+To build, install Go 1.25 or later, Node.js 24, and the exact pnpm version in [`web/package.json`](web/package.json). `make test` and `make build` both build the frontend before running Go. For a clean checkout, the equivalent commands are:
+
+```sh
+pnpm -C web install --frozen-lockfile
+pnpm -C web build
+go test ./...
+go build -o bin/viewmd .
+```
+
+Build the frontend again after changing its source; Go embeds the generated files from `internal/preview/webdist/`. Node.js and pnpm are not needed to run the binary. Run `bin/viewmd --help` for CLI syntax or `bin/viewmd completion --help` for shell completion setup.

@@ -1,0 +1,122 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-link: var(--link);
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+    --background: #ffffff;
+    --foreground: #1c2431;
+    --card: #f9fafb;
+    --muted: #eef1f5;
+    --muted-foreground: #4b596d;
+    --border: #d3dae4;
+    --destructive: #a21919;
+    --link: #164ab7;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --background: #151a22;
+      --foreground: #e8edf4;
+      --card: #1b222e;
+      --muted: #252f3d;
+      --muted-foreground: #acb9ca;
+      --border: #3d495a;
+      --destructive: #ff9e9e;
+      --link: #99b8ff;
+    }
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+
+  body:has([data-slot="sheet-content"]) {
+    overflow: hidden;
+  }
+
+  *, ::before, ::after {
+    border-color: var(--border);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--link);
+    outline-offset: 3px;
+  }
+}
+
+.markdown {
+  max-width: 72ch;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.markdown > :not(:first-child),
+.markdown blockquote > :not(:first-child),
+.markdown li > p:not(:first-child) {
+  margin-block-start: 1rem;
+}
+
+.markdown :is(h1, h2, h3, h4, h5, h6) {
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.markdown > :is(h1, h2, h3, h4, h5, h6):not(:first-child) { margin-block-start: 1.6em; }
+.markdown h1 { font-size: clamp(1.75rem, 5vw, 2.25rem); }
+.markdown h2 { font-size: 1.5rem; }
+.markdown h3 { font-size: 1.25rem; }
+
+.markdown a {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.markdown ul { list-style: disc; }
+.markdown ol { list-style: decimal; }
+.markdown :is(ul, ol) { padding-inline-start: 1.5em; }
+.markdown li:has(> input[type="checkbox"]) { list-style: none; }
+
+.markdown blockquote {
+  border-inline-start: 0.2rem solid var(--border);
+  padding-inline-start: 1em;
+  color: var(--muted-foreground);
+}
+
+.markdown :is(pre, :not(pre) > code) {
+  border-radius: 0.35rem;
+  background: var(--muted);
+  font-size: 0.9em;
+}
+
+.markdown :not(pre) > code { padding: 0.12em 0.3em; }
+.markdown pre {
+  padding: 0.85rem 1rem;
+  overflow-x: auto;
+}
+
+.markdown table {
+  display: block;
+  overflow-x: auto;
+  overflow-wrap: normal;
+}
+
+.markdown :is(th, td) {
+  border: 1px solid var(--border);
+  padding: 0.35em 0.65em;
+}
+
+.markdown th { background: var(--muted); }
+.markdown hr { border-color: var(--border); }
