@@ -226,13 +226,14 @@ func resolveDirectory(t *testing.T, path string) http.Handler {
 	return testHandler(t, source)
 }
 
-func writeDoc(t *testing.T, dir, name, contents string) {
+func writeDoc(t *testing.T, dir, name, contents string) string {
 	t.Helper()
 	name = filepath.Join(dir, name)
 	if err := os.MkdirAll(filepath.Dir(name), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	writeFile(t, name, []byte(contents))
+	return name
 }
 
 func entryPaths(entries []treeEntry) []string {

@@ -18,6 +18,12 @@ var (
 // the selected root. Use the result only with operations on that same root;
 // the filesystem may change between this lookup and the eventual open.
 func resolveInRoot(root *os.Root, alias, local string) (string, os.FileInfo, error) {
+	return walkInRoot(root, alias, local, true, nil)
+}
+
+// visit, if given, records entries whose replacement could change this lookup.
+// It sees symlinks and the first missing component, not just the final target.
+func walkInRoot(root *os.Root, alias, local string, allowAbsolute bool, visit func(string)) (string, os.FileInfo, error) {
 	parts := strings.Split(filepath.ToSlash(local), "/")
 	var resolved []string
 	links := 0
@@ -35,6 +41,9 @@ func resolveInRoot(root *os.Root, alias, local string) (string, os.FileInfo, err
 			continue
 		}
 		name := filepath.Join(append(resolved, part)...)
+		if visit != nil {
+			visit(name)
+		}
 		info, err := root.Lstat(name)
 		if err != nil {
 			return "", nil, err
@@ -60,6 +69,9 @@ func resolveInRoot(root *os.Root, alias, local string) (string, os.FileInfo, err
 		}
 		switch {
 		case filepath.IsAbs(target):
+			if !allowAbsolute {
+				return "", nil, errOutsideRoot
+			}
 			relative, ok := absoluteLinkInRoot(root.Name(), target)
 			if !ok && alias != "" {
 				relative, ok = absoluteLinkInRoot(alias, target)
