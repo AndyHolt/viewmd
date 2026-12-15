@@ -50,9 +50,9 @@ func TestMarkdownFeatures(t *testing.T) {
 fmt.Println("<tag>")
 ~~~
 
-| Column |
-| ------ |
-| value  |
+| Column | Right |
+| ------ | -----:|
+| value  |     1 |
 
 - [x] Done
 - [ ] Pending
@@ -73,7 +73,7 @@ Text with <mark>raw inline HTML</mark>.
 		`<h1 id="a-heading-1">A heading</h1>`,
 		`<pre><code class="language-go">`,
 		`&lt;tag&gt;`,
-		`<table>`, `<th>Column</th>`, `<td>value</td>`,
+		`<table>`, `<th>Column</th>`, `<td>value</td>`, `<td align="right">1</td>`,
 		`<input checked="" disabled="" type="checkbox">`,
 		`<input disabled="" type="checkbox">`,
 		`<del>removed</del>`,
@@ -82,7 +82,7 @@ Text with <mark>raw inline HTML</mark>.
 			t.Errorf("HTML missing %q:\n%s", want, got)
 		}
 	}
-	for _, unwanted := range []string{"<aside>", "<mark>"} {
+	for _, unwanted := range []string{"<aside>", "<mark>", `style="`} {
 		if strings.Contains(got, unwanted) {
 			t.Errorf("HTML unexpectedly contains %q:\n%s", unwanted, got)
 		}

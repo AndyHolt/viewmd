@@ -2,6 +2,7 @@
 package cmd
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -13,11 +14,11 @@ import (
 
 type usageError struct{ error }
 
-func newRootCommand() *cobra.Command {
+func newRootCommand(open func(string) error) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:           "viewmd PATH",
 		Short:         "Preview local Markdown in the browser",
-		Long:          "PATH is a supported Markdown file or a directory.\n\nBrowser preview is not available in this build.",
+		Long:          "Start a local preview for a Markdown file. Keep viewmd running while you view it.\n\nDirectory paths open a placeholder until browsing is available.",
 		Example:       "  viewmd notes.md --no-open\n  viewmd completion zsh",
 		SilenceErrors: true,
 		SilenceUsage:  true,
@@ -27,15 +28,15 @@ func newRootCommand() *cobra.Command {
 			}
 			return nil
 		},
-		RunE: runPreview,
+		RunE: func(cmd *cobra.Command, args []string) error { return runPreview(cmd, args[0], open) },
 	}
 	cmd.Flags().Bool("no-open", false, "Print the preview URL without opening a browser")
 	cmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return usageError{err} })
 	return cmd
 }
 
-func runPreview(cmd *cobra.Command, args []string) error {
-	source, err := preview.Resolve(args[0])
+func runPreview(cmd *cobra.Command, path string, open func(string) error) error {
+	source, err := preview.Resolve(path)
 	if err != nil {
 		return err
 	}
@@ -49,12 +50,46 @@ func runPreview(cmd *cobra.Command, args []string) error {
 			cmd.PrintErrf("viewmd: warning: %q is %.1f MiB; previewing it may be slow\n", file.Name(), sizeMiB)
 		}
 	}
-	return errors.New("browser preview is not available in this build")
+	server, err := preview.Listen(source)
+	if err != nil {
+		return err
+	}
+	defer server.Close()
+	url := server.URL()
+	if _, err := fmt.Fprintln(cmd.OutOrStdout(), url); err != nil {
+		return fmt.Errorf("print preview URL: %w", err)
+	}
+
+	serveDone := make(chan error, 1)
+	go func() { serveDone <- server.Serve(cmd.Context()) }()
+	var openDone <-chan error
+	if noOpen, _ := cmd.Flags().GetBool("no-open"); !noOpen {
+		// Some openers wait for the browser to exit. Do not wait for them to
+		// finish before serving, or let them delay server shutdown.
+		done := make(chan error, 1)
+		go func() { done <- open(url) }()
+		openDone = done
+	}
+	for {
+		select {
+		case err := <-serveDone:
+			return err
+		case err := <-openDone:
+			openDone = nil
+			if err != nil {
+				cmd.PrintErrf("viewmd: could not open browser: %v; open the printed URL manually\n", err)
+			}
+		}
+	}
 }
 
-// Execute runs the CLI with the supplied arguments and returns its exit code.
-func Execute(args []string, stdout, stderr io.Writer) int {
-	cmd := newRootCommand()
+// Execute runs the CLI until completion or cancellation and returns its exit code.
+func Execute(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	return execute(ctx, args, stdout, stderr, openBrowser)
+}
+
+func execute(ctx context.Context, args []string, stdout, stderr io.Writer, open func(string) error) int {
+	cmd := newRootCommand(open)
 	// A nil argument list tells Cobra to use os.Args rather than no arguments.
 	if args == nil {
 		args = []string{}
@@ -62,7 +97,7 @@ func Execute(args []string, stdout, stderr io.Writer) int {
 	cmd.SetArgs(args)
 	cmd.SetOut(stdout)
 	cmd.SetErr(stderr)
-	if err := cmd.Execute(); err != nil {
+	if err := cmd.ExecuteContext(ctx); err != nil {
 		fmt.Fprintf(stderr, "viewmd: %v\n", err)
 		var usage usageError
 		if errors.As(err, &usage) {

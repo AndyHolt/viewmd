@@ -6,7 +6,7 @@ Run `viewmd path/to/plan.md` to read one document, or `viewmd .` to browse all M
 
 ## Current state
 
-The repository has [development tooling](../../README.md#development-setup), CLI path validation, large-file warnings, and a Goldmark renderer. It does not yet serve a browser preview.
+The repository has [development tooling](../../README.md#development-setup) and serves a styled single-file preview on loopback. A directory opens the same app with a placeholder; tree discovery, readable document routes, and rescans are next.
 
 ## Decisions for v0.1
 

@@ -1,8 +1,15 @@
 # viewmd
 
-`viewmd` is a planned local Markdown previewer. The goal is to open a file or browse a directory in the browser, with live refresh and offline rendering, from a single Go binary.
+`viewmd` previews local Markdown in a browser from a single Go binary.
 
-The CLI validates a Markdown file (`.md` or `.markdown`, ignoring case) or directory path. Markdown files larger than 4 MiB trigger a warning but are still read in full. The browser viewer is not available yet; see the [implementation plan](.agents/plans/local-markdown-preview.md) for scope and milestones.
+```sh
+bin/viewmd path/to/notes.md
+bin/viewmd --no-open path/to/notes.md
+```
+
+The CLI prints a loopback URL and opens it in your browser unless you pass `--no-open`. If the browser doesn't open, use the printed URL. Keep `viewmd` running while you read; press Ctrl+C to stop it. Reload the page to read the file again.
+
+Files with `.md` or `.markdown` extensions (ignoring case) are supported. Files larger than 4 MiB at startup trigger a warning but are not truncated. Only the selected document is served. The viewer embeds its assets and does not load images or render raw HTML. Live refresh, image support, and Mermaid are not implemented yet. Passing a directory opens a placeholder until browsing is available. See the [implementation plan](.agents/plans/local-markdown-preview.md) for scope and milestones.
 
 ## Development setup
 
@@ -21,4 +28,13 @@ The pre-commit hook scans staged changes with Gitleaks; `make check` scans the c
 
 Run `make` for available targets. `make fmt` formats strict JSON and fixes whitespace. If either target or the commit hook fixes a file, it exits nonzero: review the changes, rerun the check, and stage any fixes before committing.
 
-Use Go 1.25 or later to run `make test` and `make build`. The binary is written to `bin/`. Run `bin/viewmd --help` for CLI syntax or `bin/viewmd completion --help` for shell completion setup. Node.js and pnpm are not needed until the frontend lands.
+To build, install Go 1.25 or later, Node.js 24, and the exact pnpm version in [`web/package.json`](web/package.json). `make test` and `make build` both build the frontend before running Go. For a clean checkout, the equivalent commands are:
+
+```sh
+pnpm -C web install --frozen-lockfile
+pnpm -C web build
+go test ./...
+go build -o bin/viewmd .
+```
+
+Build the frontend again after changing its source; Go embeds the generated files from `internal/preview/webdist/`. Node.js and pnpm are not needed to run the binary. Run `bin/viewmd --help` for CLI syntax or `bin/viewmd completion --help` for shell completion setup.

@@ -1,4 +1,4 @@
-// Package preview resolves the document or directory explicitly selected by the user.
+// Package preview serves a loopback preview for the source explicitly selected by the user.
 package preview
 
 import (

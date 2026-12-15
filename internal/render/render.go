@@ -34,7 +34,8 @@ func Supports(name string) bool {
 	return ok
 }
 
-// HTML renders a document using the renderer registered for name.
+// HTML renders a document using the renderer registered for name. Renderers
+// must not emit active content from the source; the viewer inserts this HTML.
 func HTML(name string, source []byte) ([]byte, error) {
 	render, ok := registry[extensionOf(name)]
 	if !ok {
@@ -51,6 +52,8 @@ func extensionOf(name string) string {
 var markdown = goldmark.New(
 	goldmark.WithExtensions(extension.GFM),
 	goldmark.WithParserOptions(parser.WithAutoHeadingID()),
+	// Preserve GFM cell alignment without inline styles, which the viewer blocks.
+	goldmark.WithRendererOptions(extension.WithTableCellAlignMethod(extension.TableCellAlignAttribute)),
 )
 
 func markdownHTML(source []byte) ([]byte, error) {
