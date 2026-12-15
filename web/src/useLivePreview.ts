@@ -12,7 +12,16 @@ function takeScrollPosition(): ScrollPosition | undefined {
     const position: ScrollPosition = JSON.parse(saved)
     if (position.url === window.location.href) return position
   } catch {
-    // Storage may be disabled; the reload still works.
+    // Storage may be unavailable or contain an invalid entry.
+  }
+}
+
+function saveScrollPosition(position: ScrollPosition | undefined) {
+  if (!position) return
+  try {
+    sessionStorage.setItem(scrollKey, JSON.stringify(position))
+  } catch {
+    // Live refresh does not depend on storage.
   }
 }
 
@@ -46,13 +55,7 @@ export function useLivePreview(path: string | undefined, revision: string | unde
       // Keep the previous reading position through a temporarily unavailable
       // page, which is too short to represent that scroll offset itself.
       const position = ready ? { url: window.location.href, x: window.scrollX, y: window.scrollY } : savedScroll
-      if (position) {
-        try {
-          sessionStorage.setItem(scrollKey, JSON.stringify(position))
-        } catch {
-          // Live refresh does not depend on storage.
-        }
-      }
+      saveScrollPosition(position)
       window.location.reload()
     }
     function connect() {

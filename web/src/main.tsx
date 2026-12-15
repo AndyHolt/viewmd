@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { Alert, AlertDescription, AlertTitle } from "./components/ui/alert"
 import { DirectoryNav, MobileDirectory, type Tree, useRescan } from "./directory"
-import { useLivePreview } from "./live-preview"
+import { useLivePreview } from "./useLivePreview"
 import "./styles.css"
 
 type View = { tree?: Tree } & (
