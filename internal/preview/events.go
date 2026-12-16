@@ -10,7 +10,7 @@ import (
 
 func (h viewHandler) documentEvents(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("document")
-	if !h.supportsDocument(name) {
+	if _, ok := h.documentLocation(name); !ok {
 		http.NotFound(w, r)
 		return
 	}

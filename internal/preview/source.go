@@ -129,25 +129,34 @@ func (s FileSource) ReadMarkdown() ([]byte, error) {
 }
 
 func readMarkdown(root *os.Root, name string) ([]byte, error) {
-	info, err := root.Stat(name)
-	if err != nil {
-		return nil, err
-	}
-	if !info.Mode().IsRegular() {
-		return nil, errNotRegularFile
-	}
-
-	file, err := root.Open(name)
+	file, _, err := openRegular(root, name)
 	if err != nil {
 		return nil, err
 	}
 	defer file.Close()
-	info, err = file.Stat()
+	return io.ReadAll(file)
+}
+
+func openRegular(root *os.Root, name string) (*os.File, os.FileInfo, error) {
+	info, err := root.Stat(name)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if !info.Mode().IsRegular() {
-		return nil, errNotRegularFile
+		return nil, nil, errNotRegularFile
 	}
-	return io.ReadAll(file)
+
+	file, err := root.OpenFile(name, regularOpenFlags, 0)
+	if err != nil {
+		return nil, nil, err
+	}
+	info, err = file.Stat()
+	if err == nil && !info.Mode().IsRegular() {
+		err = errNotRegularFile
+	}
+	if err != nil {
+		file.Close()
+		return nil, nil, err
+	}
+	return file, info, nil
 }

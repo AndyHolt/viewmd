@@ -72,7 +72,7 @@ func (h viewHandler) home(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h viewHandler) documentShell(w http.ResponseWriter, r *http.Request) {
-	if !h.supportsDocument(r.PathValue("document")) {
+	if _, ok := h.documentLocation(r.PathValue("document")); !ok {
 		http.NotFound(w, r)
 		return
 	}
@@ -85,7 +85,7 @@ func (h viewHandler) landingView(w http.ResponseWriter, _ *http.Request) {
 
 func (h viewHandler) documentView(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("document")
-	if !h.supportsDocument(name) {
+	if _, ok := h.documentLocation(name); !ok {
 		http.NotFound(w, r)
 		return
 	}
@@ -155,11 +155,6 @@ func (h viewHandler) landing() string {
 	return h.tree.snapshot.Load().landing
 }
 
-func (h viewHandler) supportsDocument(name string) bool {
-	_, ok := relativePath(name)
-	return ok && render.Supports(name) && (h.tree != nil || name == h.file.Name())
-}
-
 func (h viewHandler) writeView(w http.ResponseWriter, name string) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	_ = json.NewEncoder(w).Encode(h.currentView(name))
@@ -219,25 +214,40 @@ func (h viewHandler) documentContents(name string) ([]byte, string) {
 	return contents, hex.EncodeToString(sum[:])
 }
 
-func (h viewHandler) documentLocation(name string) (local, alias string) {
-	if h.tree == nil {
-		return h.file.filename, ""
+// documentLocation validates the URL name and maps it to the selected root.
+// It does not require the document to exist: a watch can outlive the file.
+func (h viewHandler) documentLocation(name string) (string, bool) {
+	local, ok := relativePath(name)
+	if !ok || !render.Supports(name) {
+		return "", false
 	}
-	local, _ = relativePath(name) // already validated by supportsDocument or directory scan
-	return local, h.tree.alias
+	if h.tree != nil {
+		return local, true
+	}
+	if name != h.file.Name() {
+		return "", false
+	}
+	return h.file.filename, true
+}
+
+func (h viewHandler) rootAlias() string {
+	if h.tree != nil {
+		return h.tree.alias
+	}
+	return ""
 }
 
 func (h viewHandler) readDocument(name string) ([]byte, error) {
-	local, alias := h.documentLocation(name)
-	if h.tree == nil {
-		return readMarkdown(h.root, local)
+	local, ok := h.documentLocation(name)
+	if !ok {
+		return nil, os.ErrInvalid
 	}
-	resolved, info, err := resolveInRoot(h.root, alias, local)
-	if err != nil {
-		return nil, err
+	if h.tree != nil {
+		resolved, err := resolveRegularInRoot(h.root, h.rootAlias(), local)
+		if err != nil {
+			return nil, err
+		}
+		local = resolved
 	}
-	if !info.Mode().IsRegular() {
-		return nil, errNotRegularFile
-	}
-	return readMarkdown(h.root, resolved)
+	return readMarkdown(h.root, local)
 }
