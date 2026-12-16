@@ -1,3 +1,7 @@
 # Backlog
 
 - **Clarify the root-confined path walk.** In `internal/preview/rootpath.go`, extract symlink-target validation and rebasing into a small helper. Keep traversal state, the link limit, and visitor calls in `walkInRoot` so the lookup order stays visible. Preserve behavior: resolve preceding symlinks before interpreting `..`, visit the first missing component, and keep filesystem operations inside the selected root. Add regression coverage for any gaps in the extracted policy.
+- **Evaluate package distribution.** Compare publishing `viewmd` through Homebrew (a dedicated tap or `homebrew/core`) and other package repositories. Check eligibility, release automation, and maintenance effort while keeping Node.js and pnpm build-time only.
+- **Show Git changes for the open Markdown document.** Start with an optional diff view that compares the working-tree file with its version at `HEAD`, showing additions and deletions, whether staged or unstaged. Keep the comparison base separate from the diff display so a later version can compare against a selected commit.
+- **Support additional document formats.** Evaluate formats such as Org and reStructuredText. Add renderers through the existing registry so file discovery, navigation, and live refresh work the same way across formats.
+- **Make preview styles configurable.** Evaluate built-in themes, typography controls, and user CSS. Keep the default appearance usable without configuration and keep viewing offline by default.
