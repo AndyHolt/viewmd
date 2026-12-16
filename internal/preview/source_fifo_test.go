@@ -34,7 +34,9 @@ func TestDirectorySkipsNonRegularDocuments(t *testing.T) {
 		t.Fatal(err)
 	}
 	createSymlink(t, "pipe.md", filepath.Join(dir, "alias.md"))
+	createSymlink(t, "pipe.md", filepath.Join(dir, "pipe.png"))
 	h := resolveDirectory(t, dir)
+	get(t, h, "/image/pipe.png", 404)
 	if v := getView(t, h, "/api/view"); len(v.Tree.Entries) != 0 || v.Tree.Incomplete != 0 {
 		t.Fatalf("non-regular file in tree: %+v", v.Tree)
 	}

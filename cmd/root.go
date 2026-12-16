@@ -31,6 +31,7 @@ func newRootCommand(open func(string) error) *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error { return runPreview(cmd, args[0], open) },
 	}
 	cmd.Flags().Bool("no-open", false, "Print the preview URL without opening a browser")
+	cmd.Flags().Bool("allow-remote-images", false, "Let the browser load remote HTTPS images directly")
 	cmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return usageError{err} })
 	return cmd
 }
@@ -50,7 +51,8 @@ func runPreview(cmd *cobra.Command, path string, open func(string) error) error 
 			cmd.PrintErrf("viewmd: warning: %q is %.1f MiB; previewing it may be slow\n", file.Name(), sizeMiB)
 		}
 	}
-	server, err := preview.Listen(cmd.Context(), source)
+	allowRemoteImages, _ := cmd.Flags().GetBool("allow-remote-images")
+	server, err := preview.Listen(cmd.Context(), source, preview.Options{AllowRemoteImages: allowRemoteImages})
 	if errors.Is(err, context.Canceled) && cmd.Context().Err() != nil {
 		return nil
 	}

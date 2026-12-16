@@ -21,6 +21,19 @@ func resolveInRoot(root *os.Root, alias, local string) (string, os.FileInfo, err
 	return walkInRoot(root, alias, local, true, nil)
 }
 
+// resolveRegularInRoot checks the resolved path without opening the file.
+// Readers must still verify the type of the opened handle.
+func resolveRegularInRoot(root *os.Root, alias, local string) (string, error) {
+	resolved, info, err := resolveInRoot(root, alias, local)
+	if err != nil {
+		return "", err
+	}
+	if !info.Mode().IsRegular() {
+		return "", errNotRegularFile
+	}
+	return resolved, nil
+}
+
 // visit, if given, records entries whose replacement could change this lookup.
 // It sees symlinks and the first missing component, not just the final target.
 func walkInRoot(root *os.Root, alias, local string, allowAbsolute bool, visit func(string)) (string, os.FileInfo, error) {

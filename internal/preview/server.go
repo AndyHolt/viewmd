@@ -21,8 +21,12 @@ type Server struct {
 	close    sync.Once
 }
 
+type Options struct {
+	AllowRemoteImages bool
+}
+
 // Listen pins the selected root and scans it in directory mode before binding.
-func Listen(ctx context.Context, source Source) (*Server, error) {
+func Listen(ctx context.Context, source Source, options Options) (*Server, error) {
 	root, err := os.OpenRoot(source.Root())
 	if err != nil {
 		return nil, fmt.Errorf("open preview root: %w", err)
@@ -38,6 +42,7 @@ func Listen(ctx context.Context, source Source) (*Server, error) {
 		return nil, fmt.Errorf("listen for preview: %w", err)
 	}
 	h.host = listener.Addr().String()
+	h.options = options
 	h.watches = &documentWatches{follow: h.followDocument}
 	return &Server{
 		listener: listener,

@@ -30,7 +30,7 @@ function scrollToFragmentIfNeeded() {
   if (!hash || window.scrollY !== 0) return
   try {
     const id = decodeURIComponent(hash.slice(1))
-    document.getElementById(id)?.scrollIntoView()
+    document.querySelector(`main article.markdown #${CSS.escape(id)}`)?.scrollIntoView()
   } catch {
     // Ignore malformed fragment encodings.
   }
