@@ -124,6 +124,19 @@ func TestExecuteServesWithoutOpening(t *testing.T) {
 	}
 }
 
+func TestAllowRemoteImages(t *testing.T) {
+	server, _ := startPreview(t, []string{"--no-open", "--allow-remote-images", t.TempDir()}, unexpectedOpen(t))
+	client := http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Get(server)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if got := resp.Header.Get("Content-Security-Policy"); !strings.Contains(got, "img-src 'self' https:") {
+		t.Fatalf("remote images not enabled in CSP: %s", got)
+	}
+}
+
 func TestOpenerFailureLeavesPreviewRunning(t *testing.T) {
 	opened := make(chan string, 1)
 	url, stderr := startPreview(t, []string{t.TempDir()}, func(url string) error {

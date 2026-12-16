@@ -98,7 +98,7 @@ func TestBrowserBoundary(t *testing.T) {
 				}
 			}
 			csp := w.Header().Get("Content-Security-Policy")
-			for _, directive := range []string{"default-src 'none'", "script-src 'self'", "img-src 'none'", "frame-ancestors 'none'"} {
+			for _, directive := range []string{"default-src 'none'", "script-src 'self'", "img-src 'self'", "frame-ancestors 'none'"} {
 				if !strings.Contains(csp, directive) {
 					t.Errorf("CSP missing %q: %s", directive, csp)
 				}
@@ -128,7 +128,7 @@ func TestSingleFileViewRereadsDocument(t *testing.T) {
 	v := getView(t, h, "/api/view"+doc+"?path=sibling.md")
 	if v.Status != "ready" || v.SelectedPath != name ||
 		!strings.Contains(v.DocumentHTML, `<h1 id="design">Design</h1>`) ||
-		strings.Contains(v.DocumentHTML, "<div>") {
+		!strings.Contains(v.DocumentHTML, "<div>Raw HTML</div>") {
 		t.Fatalf("unexpected document view: %+v", v)
 	}
 	get(t, h, "/doc/sibling.md", http.StatusNotFound)
@@ -185,6 +185,11 @@ func TestExplicitSymlinkPreviewUsesSelectedTarget(t *testing.T) {
 
 func testHandler(t *testing.T, source Source) http.Handler {
 	t.Helper()
+	return testHandlerWithOptions(t, source, Options{})
+}
+
+func testHandlerWithOptions(t *testing.T, source Source, options Options) http.Handler {
+	t.Helper()
 	root, err := os.OpenRoot(source.Root())
 	if err != nil {
 		t.Fatal(err)
@@ -195,6 +200,7 @@ func testHandler(t *testing.T, source Source) http.Handler {
 		t.Fatal(err)
 	}
 	h.host = testHost
+	h.options = options
 	h.watches = &documentWatches{follow: h.followDocument}
 	t.Cleanup(h.watches.close)
 	return h.routes()

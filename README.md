@@ -18,7 +18,15 @@ Document URLs use paths relative to the selected root, such as `/doc/docs/design
 
 The open Markdown document reloads automatically on save, including when an editor replaces the file. The preview keeps its URL and scroll position where possible. If the file becomes unreadable or disappears, the same tab recovers when it can be read again. If live updates are disconnected or degraded, the viewer reports the problem and retries. Changes to other files, including assets and sidebar entries, do not trigger a reload.
 
-The viewer embeds its assets and does not load images or render raw HTML. Image support and Mermaid are not implemented yet. See the [implementation plan](.agents/plans/local-markdown-preview.md) for scope and milestones.
+## Markdown content
+
+Use `#heading` links to jump within a document. In directory mode, relative links such as `../notes.md#decisions` can open other Markdown documents inside the selected root. HTTP and HTTPS links navigate only when clicked. Semantic HTML such as `<details>`, `<summary>`, and `<mark>` works; scripts, event handlers, forms, embeds, inline styles, and raw SVG do not.
+
+Use relative paths for Markdown images or HTML `<img>` tags. Directory previews resolve them from the displayed document's directory and keep them inside the selected root. A single-file preview serves only images referenced by the rendered document, within its resolved parent directory or its subdirectories. In-root symlinks work. Local PNG, JPEG, GIF, and WebP images are accepted up to 16 MiB and 32 million pixels; local SVG and `data:` images are not supported. Choose a broader directory root to preview documents that share assets above a narrower root.
+
+The viewer makes no external requests by default. Run `viewmd --allow-remote-images PATH` to let the browser request HTTPS images directly, without a referrer. This contacts the image hosts; `viewmd` does not proxy those requests.
+
+See the [implementation plan](.agents/plans/local-markdown-preview.md) for scope and milestones.
 
 ## Development setup
 
@@ -43,6 +51,8 @@ To build, install Go 1.25 or later, Node.js 24, and the exact pnpm version in [`
 pnpm -C web install --frozen-lockfile
 pnpm -C web build
 go test ./...
+go vet ./...
+go test -race ./...  # where the Go race detector is supported
 go build -o bin/viewmd .
 ```
 

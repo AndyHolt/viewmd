@@ -11,6 +11,7 @@ import (
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/parser"
+	goldmarkhtml "github.com/yuin/goldmark/renderer/html"
 )
 
 var registry = map[string]func([]byte) ([]byte, error){
@@ -34,26 +35,33 @@ func Supports(name string) bool {
 	return ok
 }
 
-// HTML renders a document using the renderer registered for name. Renderers
-// must not emit active content from the source; the viewer inserts this HTML.
-func HTML(name string, source []byte) ([]byte, error) {
+// HTML renders and sanitizes a document using the renderer registered for name.
+// The URL policy is applied to every link and image, regardless of its origin.
+func HTML(name string, source []byte, urls URLPolicy) ([]byte, error) {
 	render, ok := registry[extensionOf(name)]
 	if !ok {
 		return nil, fmt.Errorf("no renderer for %q", name)
 	}
-	return render(source)
+	output, err := render(source)
+	if err != nil {
+		return nil, err
+	}
+	return sanitize(output, urls)
 }
 
 func extensionOf(name string) string {
 	return strings.ToLower(filepath.Ext(name))
 }
 
-// Keep Goldmark's default HTML renderer options: raw HTML is not emitted.
+// Raw HTML is only enabled upstream of the complete-output sanitizer.
 var markdown = goldmark.New(
 	goldmark.WithExtensions(extension.GFM),
 	goldmark.WithParserOptions(parser.WithAutoHeadingID()),
-	// Preserve GFM cell alignment without inline styles, which the viewer blocks.
-	goldmark.WithRendererOptions(extension.WithTableCellAlignMethod(extension.TableCellAlignAttribute)),
+	goldmark.WithRendererOptions(
+		goldmarkhtml.WithUnsafe(),
+		// Preserve GFM cell alignment without inline styles.
+		extension.WithTableCellAlignMethod(extension.TableCellAlignAttribute),
+	),
 )
 
 func markdownHTML(source []byte) ([]byte, error) {

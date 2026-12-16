@@ -8,7 +8,10 @@ import (
 	"strings"
 )
 
-const docPrefix = "/doc/"
+const (
+	docPrefix   = "/doc/"
+	imagePrefix = "/image/"
+)
 
 // relativePath converts a slash-separated name to a local path.
 func relativePath(name string) (string, bool) {

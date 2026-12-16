@@ -16,7 +16,7 @@ import (
 var frontend embed.FS
 
 const contentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; " +
-	"connect-src 'self'; img-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+	"connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; img-src 'self'"
 
 type viewHandler struct {
 	host    string
@@ -24,6 +24,7 @@ type viewHandler struct {
 	file    FileSource
 	tree    *directoryTree
 	watches *documentWatches
+	options Options
 }
 
 func (h viewHandler) routes() http.Handler {
@@ -34,22 +35,27 @@ func (h viewHandler) routes() http.Handler {
 	mux.HandleFunc("GET /api/view"+docPrefix+"{document...}", h.documentView)
 	mux.HandleFunc("GET /api/events"+docPrefix+"{document...}", h.documentEvents)
 	mux.HandleFunc("GET /assets/{file}", serveAsset)
+	mux.HandleFunc("GET "+imagePrefix+"{image...}", h.image)
 	if h.tree != nil {
 		mux.HandleFunc("POST /api/rescan", h.rescan)
 	}
-	return localRequests(h.host, mux)
+	return h.localRequests(mux)
 }
 
-func localRequests(host string, next http.Handler) http.Handler {
+func (h viewHandler) localRequests(next http.Handler) http.Handler {
+	policy := contentSecurityPolicy
+	if h.options.AllowRemoteImages {
+		policy += " https:"
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Security-Policy", contentSecurityPolicy)
+		w.Header().Set("Content-Security-Policy", policy)
 		w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-DNS-Prefetch-Control", "off")
 
-		if r.Host != host || !localFetch(r.Header.Values("Sec-Fetch-Site")) {
+		if r.Host != h.host || !localFetch(r.Header.Values("Sec-Fetch-Site")) {
 			http.Error(w, "preview requests must be local and same-origin", http.StatusForbidden)
 			return
 		}
@@ -194,12 +200,12 @@ func (h viewHandler) currentView(name string) view {
 	}
 	// Only renderer output crosses the HTML boundary. Raw Markdown and errors
 	// must not be passed through as HTML.
-	html, err := render.HTML(name, contents)
+	rendered, err := h.renderDocument(name, contents)
 	if err != nil {
 		v.Status, v.Message = "unavailable", "Could not render the selected document."
 		return v
 	}
-	v.Status, v.DocumentHTML = "ready", string(html)
+	v.Status, v.DocumentHTML = "ready", string(rendered.html)
 	return v
 }
 
