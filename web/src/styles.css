@@ -57,6 +57,7 @@
 }
 
 .markdown {
+  position: relative;
   max-width: 72ch;
   line-height: 1.65;
   overflow-wrap: anywhere;
@@ -121,3 +122,19 @@
 .markdown th { background: var(--muted); }
 .markdown hr { border-color: var(--border); }
 .markdown img { max-width: 100%; height: auto; }
+
+.markdown .mermaid-diagram {
+  display: block;
+  width: 100%;
+  border: 0;
+}
+
+.markdown .mermaid-diagram:not(.mermaid-ready) {
+  position: absolute;
+  inset-inline-start: 0;
+  height: 1px;
+  visibility: hidden;
+}
+
+.markdown [hidden] { display: none; }
+.markdown .mermaid-error { color: var(--destructive); font-size: 0.9em; }

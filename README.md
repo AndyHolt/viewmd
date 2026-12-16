@@ -26,6 +26,8 @@ Use relative paths for Markdown images or HTML `<img>` tags. Directory previews 
 
 The viewer makes no external requests by default. Run `viewmd --allow-remote-images PATH` to let the browser request HTTPS images directly, without a referrer. This contacts the image hosts; `viewmd` does not proxy those requests.
 
+Fenced code blocks labeled `mermaid` render with bundled Mermaid in an isolated frame. Flowcharts and other diagrams supported by the Mermaid Tiny build work offline. Mind maps, architecture diagrams, and KaTeX are not supported. Diagram-level configuration, HTML labels, and interactive links and callbacks are disabled. A diagram that cannot be rendered leaves its source visible with an error.
+
 See the [implementation plan](.agents/plans/local-markdown-preview.md) for scope and milestones.
 
 ## Development setup

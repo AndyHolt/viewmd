@@ -12,8 +12,11 @@ import (
 	"github.com/AndyHolt/viewmd/internal/render"
 )
 
-//go:embed webdist/index.html webdist/assets/*.css webdist/assets/*.js webdist/.vite/license.md
+//go:embed webdist/index.html webdist/diagram.html webdist/assets/*.css webdist/assets/*.js webdist/.vite/*license.md
 var frontend embed.FS
+
+//go:embed webdist/diagram-script.sha256
+var diagramScriptHash string
 
 const contentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; " +
 	"connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; img-src 'self'"
@@ -35,6 +38,7 @@ func (h viewHandler) routes() http.Handler {
 	mux.HandleFunc("GET /api/view"+docPrefix+"{document...}", h.documentView)
 	mux.HandleFunc("GET /api/events"+docPrefix+"{document...}", h.documentEvents)
 	mux.HandleFunc("GET /assets/{file}", serveAsset)
+	mux.HandleFunc("GET "+diagramPath, serveDiagram)
 	mux.HandleFunc("GET "+imagePrefix+"{image...}", h.image)
 	if h.tree != nil {
 		mux.HandleFunc("POST /api/rescan", h.rescan)
@@ -47,6 +51,7 @@ func (h viewHandler) localRequests(next http.Handler) http.Handler {
 	if h.options.AllowRemoteImages {
 		policy += " https:"
 	}
+	policy += "; frame-src http://" + h.host + diagramPath
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Security-Policy", policy)
 		w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
@@ -96,6 +101,17 @@ func (h viewHandler) documentView(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.writeView(w, name)
+}
+
+const diagramPath = "/diagram"
+
+func serveDiagram(w http.ResponseWriter, r *http.Request) {
+	// Inline styles are needed by Mermaid's SVG. Only the sandboxed page
+	// gets them; its only permitted script is the bundled renderer.
+	w.Header().Set("Content-Security-Policy", "sandbox allow-scripts; default-src 'none'; "+
+		"base-uri 'none'; form-action 'none'; frame-ancestors 'self'; style-src 'unsafe-inline'; "+
+		"script-src 'sha256-"+diagramScriptHash+"'")
+	serveEmbedded(w, r, "webdist/diagram.html", "text/html; charset=utf-8")
 }
 
 func serveAsset(w http.ResponseWriter, r *http.Request) {

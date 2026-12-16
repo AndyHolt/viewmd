@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react"
+import { memo, useEffect, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { Alert, AlertDescription, AlertTitle } from "./components/ui/alert"
 import { DirectoryNav, MobileDirectory, type Tree, useRescan } from "./directory"
+import { mountMermaidDiagrams } from "./mermaidDiagrams"
 import { useLivePreview } from "./useLivePreview"
 import "./styles.css"
 
@@ -82,9 +83,7 @@ function Reader({ view }: { view: View | null }) {
     return <p role="status" className="text-muted-foreground">Loading preview…</p>
   }
   if (view.status === "ready") {
-    // Only inject renderer output from the same-origin view endpoint.
-    return <article className="markdown" aria-label={view.selectedPath}
-      dangerouslySetInnerHTML={{ __html: view.documentHTML }} />
+    return <Article name={view.selectedPath} html={view.documentHTML} />
   }
   if (view.status === "no-selection") {
     return <p className="text-muted-foreground">{view.message}</p>
@@ -96,5 +95,13 @@ function Reader({ view }: { view: View | null }) {
     </Alert>
   )
 }
+
+// Watch status changes must not replace the reader's DOM or its diagrams.
+const Article = memo(function Article({ name, html }: { name: string; html: string }) {
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => mountMermaidDiagrams(ref.current!), [html])
+  // Only inject sanitized renderer output from the same-origin view endpoint.
+  return <article ref={ref} className="markdown" aria-label={name} dangerouslySetInnerHTML={{ __html: html }} />
+})
 
 createRoot(document.getElementById("root")!).render(<App />)

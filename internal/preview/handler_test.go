@@ -1,6 +1,8 @@
 package preview
 
 import (
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -33,6 +35,27 @@ func TestViewerAssets(t *testing.T) {
 			t.Errorf("%s: content type = %q, size = %d", match[1], got, result.Body.Len())
 		}
 	}
+}
+
+func TestDiagramPolicy(t *testing.T) {
+	h := (viewHandler{host: testHost, options: Options{AllowRemoteImages: true}}).routes()
+	main := get(t, h, "/", http.StatusOK).Header().Get("Content-Security-Policy")
+	if !strings.Contains(main, "frame-src http://"+testHost+"/diagram") || strings.Contains(main, "unsafe-inline") {
+		t.Fatalf("unexpected main CSP: %s", main)
+	}
+	frame := get(t, h, "/diagram", http.StatusOK)
+	_, script, ok := strings.Cut(frame.Body.String(), "<script>")
+	script, _, ended := strings.Cut(script, "</script>")
+	if !ok || !ended || script == "" {
+		t.Fatal("diagram shell has no bundled script")
+	}
+	sum := sha256.Sum256([]byte(script))
+	expected := "sandbox allow-scripts; default-src 'none'; base-uri 'none'; form-action 'none'; " +
+		"frame-ancestors 'self'; style-src 'unsafe-inline'; script-src 'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
+	if got := frame.Header().Get("Content-Security-Policy"); got != expected {
+		t.Fatalf("diagram CSP = %q, want %q", got, expected)
+	}
+	get(t, h, "/assets/mermaid.js", http.StatusNotFound)
 }
 
 func TestViewerRoutes(t *testing.T) {
