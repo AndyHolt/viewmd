@@ -195,6 +195,8 @@ func testHandler(t *testing.T, source Source) http.Handler {
 		t.Fatal(err)
 	}
 	h.host = testHost
+	h.watches = &documentWatches{follow: h.followDocument}
+	t.Cleanup(h.watches.close)
 	return h.routes()
 }
 

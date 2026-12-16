@@ -8,6 +8,7 @@
 ## Project constraints
 
 - Ship one Go binary with embedded frontend assets. Node.js and pnpm are build-time only. Commit dependency lockfiles and maintained source, not installed dependencies or the compiled bundle.
+- Use camelCase for multiword JavaScript and TypeScript source filenames. Name a module that exports a single hook after the hook (for example, `useLivePreview.ts`).
 - Use the renderer registry as the single source for supported file extensions, including CLI validation, routing, and tree discovery. Test that every registered format renders.
 - Keep filesystem access within the explicitly selected scope and serve only specific loopback routes. Treat document HTML as untrusted and keep default viewing offline. Consult the plan before changing path, symlink, or browser trust boundaries.
 

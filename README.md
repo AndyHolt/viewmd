@@ -8,15 +8,17 @@ bin/viewmd .                   # Browse from the current directory
 bin/viewmd --no-open docs/     # Browse docs/ without opening a browser
 ```
 
-The CLI prints a loopback URL and opens it in your browser unless you pass `--no-open`. If the browser doesn't open, use the printed URL. Keep `viewmd` running while you read; press Ctrl+C to stop it. Reload the page to read the file again.
+The CLI prints a loopback URL and opens it in your browser unless you pass `--no-open`. If the browser doesn't open, use the printed URL. Keep `viewmd` running while you read; press Ctrl+C to stop it.
 
 Files with `.md` or `.markdown` extensions (ignoring case) are supported. A file selected at startup triggers a warning if it is larger than 4 MiB, but is not truncated. Single-file mode serves only that document.
 
-In directory mode, the sidebar shows Markdown files under the selected root, including hidden directories, and omits empty branches. A root `README` with a supported extension opens by default; otherwise, choose a document. The sidebar stays at the left edge on wide screens. On narrow screens, open the **Documents** menu. Use **Rescan** to update the sidebar after adding, moving, or deleting files. Reloading a document reads it again without rescanning the directory.
+In directory mode, the sidebar shows Markdown files under the selected root, including hidden directories, and omits empty branches. A root `README` with a supported extension opens by default; otherwise, choose a document. The sidebar stays at the left edge on wide screens. On narrow screens, open the **Documents** menu. Use **Rescan** to update the sidebar after adding, moving, or deleting files. Reloading a document does not rescan the directory.
 
 Document URLs use paths relative to the selected root, such as `/doc/docs/design.md`. You can edit the URL to open another supported document in that root even if it hasn't appeared in the sidebar yet. Go’s standard path redirects handle ordinary dot segments and repeated slashes; encoded separators and dot segments are rejected. Choose the root you want to expose; `viewmd` does not look for a repository root or serve arbitrary files. An explicitly selected symlink can choose a different file or directory. Inside a directory preview, symlinks must stay within the selected root; directory symlinks aren't walked, but direct document URLs through them can work. Absolute symlinks must name the resolved root or use the directory path supplied at launch.
 
-The viewer embeds its assets and does not load images or render raw HTML. Live refresh, image support, and Mermaid are not implemented yet. See the [implementation plan](.agents/plans/local-markdown-preview.md) for scope and milestones.
+The open Markdown document reloads automatically on save, including when an editor replaces the file. The preview keeps its URL and scroll position where possible. If the file becomes unreadable or disappears, the same tab recovers when it can be read again. If live updates are disconnected or degraded, the viewer reports the problem and retries. Changes to other files, including assets and sidebar entries, do not trigger a reload.
+
+The viewer embeds its assets and does not load images or render raw HTML. Image support and Mermaid are not implemented yet. See the [implementation plan](.agents/plans/local-markdown-preview.md) for scope and milestones.
 
 ## Development setup
 

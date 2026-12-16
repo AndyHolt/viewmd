@@ -1,7 +1,9 @@
 package preview
 
 import (
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -17,10 +19,11 @@ const contentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 
 	"connect-src 'self'; img-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
 type viewHandler struct {
-	host string
-	root *os.Root
-	file FileSource
-	tree *directoryTree
+	host    string
+	root    *os.Root
+	file    FileSource
+	tree    *directoryTree
+	watches *documentWatches
 }
 
 func (h viewHandler) routes() http.Handler {
@@ -29,6 +32,7 @@ func (h viewHandler) routes() http.Handler {
 	mux.HandleFunc("GET "+docPrefix+"{document...}", h.documentShell)
 	mux.HandleFunc("GET /api/view", h.landingView)
 	mux.HandleFunc("GET /api/view"+docPrefix+"{document...}", h.documentView)
+	mux.HandleFunc("GET /api/events"+docPrefix+"{document...}", h.documentEvents)
 	mux.HandleFunc("GET /assets/{file}", serveAsset)
 	if h.tree != nil {
 		mux.HandleFunc("POST /api/rescan", h.rescan)
@@ -104,8 +108,13 @@ func localFetch(values []string) bool {
 	return len(values) == 0 || (len(values) == 1 && (values[0] == "same-origin" || values[0] == "none"))
 }
 
+func (h viewHandler) localOrigin(r *http.Request) bool {
+	origins := r.Header.Values("Origin")
+	return len(origins) == 0 || (len(origins) == 1 && origins[0] == "http://"+h.host)
+}
+
 func (h viewHandler) rescan(w http.ResponseWriter, r *http.Request) {
-	if origins := r.Header.Values("Origin"); len(origins) != 0 && (len(origins) != 1 || origins[0] != "http://"+h.host) {
+	if !h.localOrigin(r) {
 		http.Error(w, "rescan requests must be same-origin", http.StatusForbidden)
 		return
 	}
@@ -133,6 +142,7 @@ func serveEmbedded(w http.ResponseWriter, r *http.Request, path, contentType str
 type view struct {
 	Status       string        `json:"status"`
 	SelectedPath string        `json:"selectedPath,omitempty"`
+	Revision     string        `json:"revision,omitempty"`
 	DocumentHTML string        `json:"documentHTML"`
 	Message      string        `json:"message,omitempty"`
 	Tree         *treeSnapshot `json:"tree,omitempty"`
@@ -181,8 +191,9 @@ func (h viewHandler) currentView(name string) view {
 	}
 
 	v.SelectedPath = name
-	contents, err := h.readDocument(name)
-	if err != nil {
+	contents, revision := h.documentContents(name)
+	v.Revision = revision
+	if revision == unavailableRevision {
 		v.Status, v.Message = "unavailable", "Could not read the selected document."
 		return v
 	}
@@ -197,12 +208,31 @@ func (h viewHandler) currentView(name string) view {
 	return v
 }
 
-func (h viewHandler) readDocument(name string) ([]byte, error) {
-	if h.tree == nil {
-		return readMarkdown(h.root, h.file.filename)
+const unavailableRevision = "unavailable"
+
+func (h viewHandler) documentContents(name string) ([]byte, string) {
+	contents, err := h.readDocument(name)
+	if err != nil {
+		return nil, unavailableRevision
 	}
-	local, _ := relativePath(name) // already validated by supportsDocument or directory scan
-	resolved, info, err := resolveInRoot(h.root, h.tree.alias, local)
+	sum := sha256.Sum256(contents)
+	return contents, hex.EncodeToString(sum[:])
+}
+
+func (h viewHandler) documentLocation(name string) (local, alias string) {
+	if h.tree == nil {
+		return h.file.filename, ""
+	}
+	local, _ = relativePath(name) // already validated by supportsDocument or directory scan
+	return local, h.tree.alias
+}
+
+func (h viewHandler) readDocument(name string) ([]byte, error) {
+	local, alias := h.documentLocation(name)
+	if h.tree == nil {
+		return readMarkdown(h.root, local)
+	}
+	resolved, info, err := resolveInRoot(h.root, alias, local)
 	if err != nil {
 		return nil, err
 	}

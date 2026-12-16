@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"sync"
 	"time"
 )
 
@@ -15,7 +16,9 @@ type Server struct {
 	listener net.Listener
 	http     *http.Server
 	root     *os.Root
+	watches  *documentWatches
 	start    string
+	close    sync.Once
 }
 
 // Listen pins the selected root and scans it in directory mode before binding.
@@ -35,9 +38,11 @@ func Listen(ctx context.Context, source Source) (*Server, error) {
 		return nil, fmt.Errorf("listen for preview: %w", err)
 	}
 	h.host = listener.Addr().String()
+	h.watches = &documentWatches{follow: h.followDocument}
 	return &Server{
 		listener: listener,
 		root:     root,
+		watches:  h.watches,
 		start:    start,
 		http: &http.Server{
 			Handler:           h.routes(),
@@ -72,9 +77,12 @@ func (s *Server) URL() string { return "http://" + s.listener.Addr().String() + 
 
 // Close stops serving and releases the listener even if Serve hasn't started.
 func (s *Server) Close() {
-	_ = s.http.Close()
-	_ = s.listener.Close()
-	_ = s.root.Close()
+	s.close.Do(func() {
+		_ = s.http.Close()
+		_ = s.listener.Close()
+		s.watches.close()
+		_ = s.root.Close()
+	})
 }
 
 // Serve handles requests until ctx is canceled, Close is called, or serving fails.
