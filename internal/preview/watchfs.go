@@ -32,9 +32,12 @@ func (p watchPlan) sameBinding(other watchPlan) bool {
 }
 
 func (h viewHandler) planWatch(name string) (watchPlan, bool) {
-	local, alias := h.documentLocation(name)
+	local, ok := h.documentLocation(name)
+	if !ok {
+		return watchPlan{}, false
+	}
 	plan := watchPlan{entries: make(map[string]struct{}), dirs: make(map[string]os.FileInfo)}
-	file, info, err := walkInRoot(h.root, alias, local, h.tree != nil, func(entry string) {
+	file, info, err := walkInRoot(h.root, h.rootAlias(), local, h.tree != nil, func(entry string) {
 		plan.entries[entry] = struct{}{}
 	})
 	if watchFileVnode && err == nil && info.Mode().IsRegular() {

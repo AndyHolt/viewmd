@@ -8,9 +8,12 @@ import (
 	"strings"
 )
 
-const docPrefix = "/doc/"
+const (
+	docPrefix   = "/doc/"
+	imagePrefix = "/image/"
+)
 
-// relativePath converts a slash-separated document or directory name to a local path.
+// relativePath converts a slash-separated name to a local path.
 func relativePath(name string) (string, bool) {
 	if !fs.ValidPath(name) || name == "." || strings.ContainsAny(name, "\\\x00") {
 		return "", false
@@ -45,11 +48,13 @@ func ambiguousPathEncoding(escaped string) bool {
 	return false
 }
 
-// docURL escapes a validated slash-separated document name one segment at a time.
-func docURL(name string) string {
+func docURL(name string) string { return pathURL(docPrefix, name) }
+
+// pathURL escapes a validated slash-separated name one segment at a time.
+func pathURL(prefix, name string) string {
 	parts := strings.Split(name, "/")
 	for i, part := range parts {
 		parts[i] = url.PathEscape(part)
 	}
-	return docPrefix + strings.Join(parts, "/")
+	return prefix + strings.Join(parts, "/")
 }

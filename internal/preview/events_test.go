@@ -189,7 +189,7 @@ func servePreview(t *testing.T, path string) *Server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := Listen(t.Context(), source)
+	s, err := Listen(t.Context(), source, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
