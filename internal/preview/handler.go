@@ -221,7 +221,7 @@ func (h viewHandler) currentView(name string) view {
 		v.Status, v.Message = "unavailable", "Could not render the selected document."
 		return v
 	}
-	v.Status, v.DocumentHTML = "ready", string(rendered.html)
+	v.Status, v.DocumentHTML = "ready", string(rendered.HTML)
 	return v
 }
 

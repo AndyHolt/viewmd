@@ -8,6 +8,7 @@ import (
 	_ "image/png"
 	"io"
 	"net/http"
+	"slices"
 	"time"
 
 	_ "golang.org/x/image/webp"
@@ -82,6 +83,5 @@ func (h viewHandler) referencesImage(name string) bool {
 		return false
 	}
 	rendered, err := h.renderDocument(doc, contents)
-	_, found := rendered.localImages[pathURL(imagePrefix, name)]
-	return err == nil && found
+	return err == nil && slices.Contains(rendered.ImageURLs, pathURL(imagePrefix, name))
 }

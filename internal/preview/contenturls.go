@@ -8,27 +8,10 @@ import (
 	"github.com/AndyHolt/viewmd/internal/render"
 )
 
-type renderedDocument struct {
-	html        []byte
-	localImages map[string]struct{}
-}
-
-// Render once per read, collecting the same local image URLs that the
-// sanitizer emits. Single-file authorization uses these rendered references.
-func (h viewHandler) renderDocument(name string, source []byte) (renderedDocument, error) {
-	var doc renderedDocument
-	html, err := render.HTML(name, source, func(kind render.URLKind, raw string) string {
-		rewritten := h.contentURL(name, kind, raw)
-		if kind == render.ImageURL && strings.HasPrefix(rewritten, imagePrefix) {
-			if doc.localImages == nil {
-				doc.localImages = make(map[string]struct{})
-			}
-			doc.localImages[rewritten] = struct{}{}
-		}
-		return rewritten
+func (h viewHandler) renderDocument(name string, source []byte) (render.Document, error) {
+	return render.HTML(name, source, func(kind render.URLKind, raw string) string {
+		return h.contentURL(name, kind, raw)
 	})
-	doc.html = html
-	return doc, err
 }
 
 func (h viewHandler) contentURL(document string, kind render.URLKind, raw string) string {

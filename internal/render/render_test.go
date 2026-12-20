@@ -20,12 +20,12 @@ func TestRegisteredExtensionsRender(t *testing.T) {
 				if !render.Supports(name) {
 					t.Fatalf("%q was not recognized", name)
 				}
-				html, err := render.HTML(name, []byte("# Heading\n"), nil)
+				doc, err := render.HTML(name, []byte("# Heading\n"), nil)
 				if err != nil {
 					t.Fatal(err)
 				}
-				if !strings.Contains(string(html), `<h1 id="heading">Heading</h1>`) {
-					t.Errorf("unexpected HTML: %s", html)
+				if !strings.Contains(string(doc.HTML), `<h1 id="heading">Heading</h1>`) {
+					t.Errorf("unexpected HTML: %s", doc.HTML)
 				}
 			})
 		}
@@ -63,11 +63,11 @@ fmt.Println("<tag>")
 
 Text with <mark>raw inline HTML</mark>.
 `
-	html, err := render.HTML("doc.md", []byte(markdown), nil)
+	doc, err := render.HTML("doc.md", []byte(markdown), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := string(html)
+	got := string(doc.HTML)
 	for _, want := range []string{
 		`<h1 id="a-heading">A heading</h1>`,
 		`<h1 id="a-heading-1">A heading</h1>`,

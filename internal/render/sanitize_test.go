@@ -1,6 +1,7 @@
 package render_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -33,7 +34,7 @@ flowchart TD
 ~~~
 `
 	var checked []string
-	output, err := render.HTML("doc.md", []byte(source), func(_ render.URLKind, raw string) string {
+	doc, err := render.HTML("doc.md", []byte(source), func(_ render.URLKind, raw string) string {
 		checked = append(checked, raw)
 		return ""
 	})
@@ -43,7 +44,10 @@ flowchart TD
 	if strings.Join(checked, ",") != "first.png,lost.md" {
 		t.Errorf("URL policy saw unexpected destinations: %v", checked)
 	}
-	got := string(output)
+	if len(doc.ImageURLs) != 0 {
+		t.Errorf("denied images reported as emitted: %v", doc.ImageURLs)
+	}
+	got := string(doc.HTML)
 	for _, want := range []string{
 		`<h1 id="heading">Heading</h1>`, `<details open=""><summary>More</summary>`, `<mark>Marked</mark>`,
 		`<span id="handwritten"></span>`, `<span id="target">Target</span>`, `<input checked="" disabled="" type="checkbox"/>`,
@@ -61,6 +65,37 @@ flowchart TD
 	} {
 		if strings.Contains(got, unwanted) {
 			t.Errorf("unexpected %q in:\n%s", unwanted, got)
+		}
+	}
+}
+
+func TestImageURLsReportOnlyEmittedSources(t *testing.T) {
+	source := `![Markdown](visible.png)
+
+<img src="raw.png" alt="HTML" srcset="alternative.png 2x">
+
+<template><img src="inert.png"></template>
+
+<a href="linked.png">Link</a>
+
+![Denied](denied.png)
+`
+	doc, err := render.HTML("doc.md", []byte(source), func(_ render.URLKind, raw string) string {
+		if raw == "denied.png" {
+			return ""
+		}
+		return "/image/" + raw
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"/image/visible.png", "/image/raw.png"}
+	if !slices.Equal(doc.ImageURLs, want) {
+		t.Errorf("image URLs = %v, want %v", doc.ImageURLs, want)
+	}
+	for _, src := range want {
+		if !strings.Contains(string(doc.HTML), `<img src="`+src+`"`) {
+			t.Errorf("image %q missing from HTML:\n%s", src, doc.HTML)
 		}
 	}
 }

@@ -124,7 +124,16 @@ func TestSingleFileImageAuthorizationTracksRenderedReferences(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "sibling.md"), []byte("# Other"))
 	createSymlink(t, filepath.Join("shots", "linked.png"), filepath.Join(dir, "alias.png"))
 	alias := filepath.Join(outside, "selected.md")
-	writeFile(t, path, []byte("![Visible](alias.png)\n\n[Other doc](sibling.md) [Selected doc](selected.md#heading)\n\n```html\n<img src=\"unreferenced.png\">\n```\n"))
+	writeFile(t, path, []byte(`![Visible](alias.png)
+
+[Other doc](sibling.md) [Selected doc](selected.md#heading)
+
+<template><img src="unreferenced.png"></template>
+
+~~~html
+<img src="unreferenced.png">
+~~~
+`))
 	createSymlink(t, path, alias)
 	h := testHandler(t, resolveFile(t, alias))
 	html := getView(t, h, "/api/view").DocumentHTML

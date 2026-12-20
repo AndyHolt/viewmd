@@ -10,37 +10,33 @@ import (
 	"golang.org/x/net/html/atom"
 )
 
-type URLKind uint8
+type sanitizer struct {
+	urls      URLPolicy
+	imageURLs []string
+}
 
-const (
-	LinkURL URLKind = iota
-	ImageURL
-)
-
-// URLPolicy returns the rewritten destination, or an empty string to omit it.
-type URLPolicy func(URLKind, string) string
-
-func sanitize(output []byte, urls URLPolicy) ([]byte, error) {
+func sanitize(output []byte, urls URLPolicy) (Document, error) {
 	// Parse in the same context used by the viewer. Build a fresh tree from
 	// allowed HTML nodes; never serialize original tags or attribute lists.
 	article := &html.Node{Type: html.ElementNode, Data: "article", DataAtom: atom.Article}
 	nodes, err := html.ParseFragment(bytes.NewReader(output), article)
 	if err != nil {
-		return nil, err
+		return Document{}, err
 	}
+	s := sanitizer{urls: urls}
 	for _, node := range nodes {
-		appendSafe(article, node, urls)
+		s.appendSafe(article, node)
 	}
 	var safe bytes.Buffer
 	for node := article.FirstChild; node != nil; node = node.NextSibling {
 		if err := html.Render(&safe, node); err != nil {
-			return nil, err
+			return Document{}, err
 		}
 	}
-	return safe.Bytes(), nil
+	return Document{HTML: safe.Bytes(), ImageURLs: s.imageURLs}, nil
 }
 
-func appendSafe(parent, node *html.Node, urls URLPolicy) {
+func (s *sanitizer) appendSafe(parent, node *html.Node) {
 	if node.Type == html.TextNode {
 		parent.AppendChild(&html.Node{Type: html.TextNode, Data: node.Data})
 		return
@@ -49,8 +45,8 @@ func appendSafe(parent, node *html.Node, urls URLPolicy) {
 		return
 	}
 
-	tag := node.DataAtom
-	switch tag {
+	var safe *html.Node
+	switch node.DataAtom {
 	case atom.Script, atom.Style, atom.Template, atom.Noscript, atom.Iframe, atom.Object,
 		atom.Embed, atom.Textarea, atom.Select, atom.Button, atom.Audio, atom.Video:
 		return // discard the contents as well
@@ -62,14 +58,24 @@ func appendSafe(parent, node *html.Node, urls URLPolicy) {
 		atom.S, atom.Samp, atom.Section, atom.Small, atom.Span, atom.Strong, atom.Sub,
 		atom.Summary, atom.Sup, atom.Table, atom.Tbody, atom.Td, atom.Tfoot, atom.Th,
 		atom.Thead, atom.Tr, atom.U, atom.Ul, atom.Var, atom.Wbr:
-		if safe := safeElement(node, urls); safe != nil {
-			parent.AppendChild(safe)
-			parent = safe
+		safe = safeElement(node)
+	}
+	if safe != nil {
+		safe = applyURLPolicy(safe, node, s.urls)
+	}
+	if safe != nil {
+		parent.AppendChild(safe)
+		if safe.Type == html.TextNode {
+			return // denied image replaced by its alt text
 		}
+		if safe.DataAtom == atom.Img {
+			s.imageURLs = append(s.imageURLs, attribute(safe, "src"))
+		}
+		parent = safe
 	}
 	// Unwrap other elements (including denied links), keeping readable text.
 	for child := node.FirstChild; child != nil; child = child.NextSibling {
-		appendSafe(parent, child, urls)
+		s.appendSafe(parent, child)
 	}
 }
 
@@ -82,41 +88,16 @@ func attribute(node *html.Node, key string) string {
 	return ""
 }
 
-func rewriteURL(policy URLPolicy, kind URLKind, value string) string {
-	if policy == nil || value == "" {
-		return ""
-	}
-	return policy(kind, value)
-}
-
 var languageClass = regexp.MustCompile(`^language-[A-Za-z0-9_+.#-]+$`)
 
-func safeElement(node *html.Node, urls URLPolicy) *html.Node {
+// safeElement copies the permitted non-URL attributes of an allowed tag.
+// Destinations are never copied verbatim from the source node.
+func safeElement(node *html.Node) *html.Node {
 	safe := &html.Node{Type: html.ElementNode, Data: node.Data, DataAtom: node.DataAtom}
 	add := func(key, value string) {
 		safe.Attr = append(safe.Attr, html.Attribute{Key: key, Val: value})
 	}
-	switch node.DataAtom {
-	case atom.A:
-		href := rewriteURL(urls, LinkURL, attribute(node, "href"))
-		if href != "" {
-			add("href", href)
-		} else if attribute(node, "id") != "" {
-			// Retain explicit fragment targets without retaining a denied link.
-			safe.Data, safe.DataAtom = "span", atom.Span
-		} else {
-			return nil
-		}
-	case atom.Img:
-		alt := attribute(node, "alt")
-		src := rewriteURL(urls, ImageURL, attribute(node, "src"))
-		if src == "" {
-			return &html.Node{Type: html.TextNode, Data: alt}
-		}
-		add("src", src)
-		add("alt", alt)
-		add("referrerpolicy", "no-referrer")
-	case atom.Input:
+	if node.DataAtom == atom.Input {
 		if attribute(node, "type") != "checkbox" {
 			return nil
 		}

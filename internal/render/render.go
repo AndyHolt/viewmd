@@ -35,16 +35,22 @@ func Supports(name string) bool {
 	return ok
 }
 
+// Document contains the sanitized HTML and the image sources it emits.
+type Document struct {
+	HTML      []byte
+	ImageURLs []string
+}
+
 // HTML renders and sanitizes a document using the renderer registered for name.
-// The URL policy is applied to every link and image, regardless of its origin.
-func HTML(name string, source []byte, urls URLPolicy) ([]byte, error) {
+// The URL policy is applied to links and images from both Markdown and raw HTML.
+func HTML(name string, source []byte, urls URLPolicy) (Document, error) {
 	render, ok := registry[extensionOf(name)]
 	if !ok {
-		return nil, fmt.Errorf("no renderer for %q", name)
+		return Document{}, fmt.Errorf("no renderer for %q", name)
 	}
 	output, err := render(source)
 	if err != nil {
-		return nil, err
+		return Document{}, err
 	}
 	return sanitize(output, urls)
 }
